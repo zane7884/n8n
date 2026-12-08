@@ -1,5 +1,6 @@
 import {
 	NodeConnectionTypes,
+	type INodeProperties,
 	type INodeType,
 	type INodeTypeBaseDescription,
 	type INodeTypeDescription,
@@ -7,7 +8,13 @@ import {
 
 import { N8N_CLIENT_HEADER, N8N_CLIENT_N8N_NODE } from '@n8n/constants';
 import { searchWorkflows } from '../shared/WorkflowLocator';
+import { publicApiErrorRouting } from './PublicApiError';
 import { properties } from './generated/properties.generated';
+
+// The resource selector is the first property, so this check runs before the
+// operation's own postReceive actions.
+const withPublicApiErrors = (property: INodeProperties): INodeProperties =>
+	property.name === 'resource' ? { ...property, routing: publicApiErrorRouting } : property;
 
 export class N8nV2 implements INodeType {
 	description: INodeTypeDescription;
@@ -38,7 +45,7 @@ export class N8nV2 implements INodeType {
 					[N8N_CLIENT_HEADER]: N8N_CLIENT_N8N_NODE,
 				},
 			},
-			properties,
+			properties: properties.map(withPublicApiErrors),
 		};
 	}
 }

@@ -44,6 +44,11 @@ const inTimeZone = (timezone: string, data: WorkflowTestData): WorkflowTestData 
 	input: { workflowData: { ...data.input.workflowData, settings: { timezone } } },
 });
 
+const failsWith = (error: string, data: WorkflowTestData): WorkflowTestData => ({
+	...data,
+	output: { nodeData: {}, error },
+});
+
 describe('N8nV2 operations', () => {
 	const harness = new NodeTestHarness();
 	const getNodeType = NodeTypes.prototype.getByNameAndVersion;
@@ -218,6 +223,138 @@ describe('N8nV2 operations', () => {
 					},
 				],
 				[execution],
+			),
+		),
+	);
+
+	harness.setupTest(
+		failsWith(
+			'Could not find workflow with ID: wf1',
+			testData(
+				'should show the API message in the headline of a 404 error',
+				{ operation: 'getWorkflow', workflowId: 'wf1' },
+				[
+					{
+						method: 'get',
+						path: '/workflows/wf1',
+						statusCode: 404,
+						responseBody: { message: 'Could not find workflow with ID: wf1' },
+					},
+				],
+				[],
+			),
+		),
+	);
+
+	harness.setupTest(
+		failsWith(
+			'Workflow name is already in use',
+			testData(
+				'should show the API message in the headline of a 400 error',
+				{
+					operation: 'createWorkflow',
+					name: 'Example workflow',
+					nodes: '[]',
+					connections: '{}',
+					settings: '{ "executionOrder": "v1" }',
+				},
+				[
+					{
+						method: 'post',
+						path: '/workflows',
+						requestBody: {
+							name: 'Example workflow',
+							nodes: [],
+							connections: {},
+							settings: { executionOrder: 'v1' },
+						},
+						statusCode: 400,
+						responseBody: { message: 'Workflow name is already in use' },
+					},
+				],
+				[],
+			),
+		),
+	);
+
+	harness.setupTest(
+		failsWith(
+			'Plan lacks license for this feature',
+			testData(
+				'should show the API message in the headline of a 403 error',
+				{ operation: 'getWorkflows', returnAll: false, limit: 5 },
+				[
+					{
+						method: 'get',
+						path: '/workflows?limit=5',
+						statusCode: 403,
+						responseBody: { message: 'Plan lacks license for this feature' },
+					},
+				],
+				[],
+			),
+		),
+	);
+
+	harness.setupTest(
+		failsWith(
+			'Forbidden - perhaps check your credentials?',
+			testData(
+				'should keep the status message when a 403 error has only the status text',
+				{ resource: 'execution', operation: 'getExecution', executionId: '123' },
+				[
+					{
+						method: 'get',
+						path: '/executions/123',
+						statusCode: 403,
+						responseBody: { message: 'Forbidden' },
+					},
+				],
+				[],
+			),
+		),
+	);
+
+	harness.setupTest(
+		failsWith(
+			'The service was not able to process your request',
+			testData(
+				'should keep the status message for a 500 error',
+				{ operation: 'getWorkflow', workflowId: 'wf1' },
+				[
+					{
+						method: 'get',
+						path: '/workflows/wf1',
+						statusCode: 500,
+						responseBody: { message: 'Internal server error' },
+					},
+				],
+				[],
+			),
+		),
+	);
+
+	harness.setupTest(
+		failsWith(
+			'An invalid cursor was provided',
+			testData(
+				'should stop on an error in a later page when Return All is on',
+				{ operation: 'getWorkflows', returnAll: true },
+				[
+					{
+						method: 'get',
+						path: '/workflows',
+						statusCode: 200,
+						responseBody: { data: [workflow], nextCursor: 'page2' },
+					},
+					{
+						method: 'get',
+						path: '/workflows?cursor=page2',
+						statusCode: 400,
+						responseBody: { message: 'An invalid cursor was provided' },
+					},
+				],
+				[],
 			),
 		),
 	);
